@@ -135,4 +135,6 @@ grep -a jkbms ~/.opencpn/opencpn.log        # chargement du plugin par OpenCPN
 
 ## Licence
 
-MIT
+MIT, sauf le dossier `opencpn/` qui est sous GPL-2.0-or-later. Le plugin est
+compilé avec l'en-tête de l'API plugin d'OpenCPN, qui est sous GPL (voir
+[`opencpn/LICENSE`](opencpn/LICENSE)).

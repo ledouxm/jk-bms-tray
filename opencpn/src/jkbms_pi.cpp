@@ -6,7 +6,7 @@
 // capacity, time left, cells, temperatures, alarms). Works in OpenGL and
 // classic mode, dims itself with the dusk/night colour schemes.
 //
-// License: MIT
+// License: GPL-2.0-or-later (it builds against the GPL OpenCPN plugin API, see opencpn/LICENSE)
 
 #include <wx/wx.h>
 #include <wx/fileconf.h>

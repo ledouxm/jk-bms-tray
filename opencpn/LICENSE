@@ -1,0 +1,10 @@
+The OpenCPN plugin in this directory (src/jkbms_pi.cpp) is licensed under the
+GNU General Public License, version 2 or (at your option) any later version.
+
+include/ocpn_plugin.h is copied unchanged from OpenCPN 5.10.2
+(https://github.com/OpenCPN/OpenCPN, tag Release_5.10.2) and keeps its own
+GPL-2.0-or-later notice: Copyright (C) 2010 by David S. Register.
+
+Full text of the license: https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt
+
+The rest of this repository (outside opencpn/) is MIT licensed, see ../LICENSE.
