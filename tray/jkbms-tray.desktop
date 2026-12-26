@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=JK BMS tray
+Comment=Battery state of charge in the panel
+Exec=@EXEC@
+Icon=battery
+Terminal=false
+X-GNOME-Autostart-enabled=true

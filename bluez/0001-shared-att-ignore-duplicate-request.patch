@@ -1,0 +1,31 @@
+From: jk-bms-tray
+Subject: [PATCH] shared/att: drop a request received while another is pending
+
+Some peripherals (seen on a JK-B1A8S10P BMS, hardware 21H, firmware 21.00)
+send two ATT Exchange MTU Requests back-to-back right after the connection.
+Stock BlueZ treats the second one as a violation of the sequential protocol
+and shuts the ATT bearer down: GATT discovery then fails with
+"device_svc_resolved() err -5" and clients see no services at all
+(bleak: "Characteristic 0000ffe1-... was not found").
+
+Drop the duplicate request instead of tearing the link down.
+
+--- a/src/shared/att.c
++++ b/src/shared/att.c
+@@ -1082,10 +1082,12 @@
+ 			DBG(att, "(chan %p) Received request while "
+ 					"another is pending: 0x%02x",
+ 					chan, opcode);
+-			io_shutdown(chan->io);
+-			bt_att_unref(chan->att);
+-
+-			return false;
++			/* Local patch: some peers (e.g. JK BMS) send a
++			 * duplicate request back-to-back. Drop it instead
++			 * of tearing down the bearer.
++			 */
++			bt_att_unref(att);
++			return true;
+ 		}
+ 
+ 		chan->in_req = true;
