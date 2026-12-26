@@ -117,7 +117,11 @@ EOF
 cmd_install() {
     need_root
     install_self
-    do_build
+    if [ -x "$BIN" ] && [ -f "$STAMP" ] && [ "$(cat "$STAMP")" = "$(installed_version)" ]; then
+        log "patched build for $(cat "$STAMP") already present (use 'rebuild' to force)"
+    else
+        do_build
+    fi
     enable_dropin
 }
 
