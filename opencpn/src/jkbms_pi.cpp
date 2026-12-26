@@ -314,12 +314,13 @@ class jkbms_pi : public opencpn_plugin_118 {
         "à partir de l'API de jk-bms-monitor. Cliquer sur l'encart affiche le détail : tension, "
         "courant, puissance, autonomie, cellules, températures, alarmes.");
   }
-  wxBitmap* GetPlugInBitmap() override { return &m_icon; }
+  wxBitmap* GetPlugInBitmap() override { return &m_plugin_icon; }
 
   // ---- lifecycle
   int Init() override {
     LoadConfig();
-    m_icon = MakeIcon(32);
+    m_plugin_icon = MakeIcon(32, BState::Idle, 60, 1.0);
+    m_icon = MakeIcon(32, BState::Offline, -1, m_dim);
     m_tool = InsertPlugInTool("JK BMS", &m_icon, &m_icon, wxITEM_CHECK, wxString::FromUTF8("Batterie (JK BMS)"),
                               "", nullptr, -1, 0, this);
     SetToolbarItemState(m_tool, m_visible);
@@ -376,6 +377,7 @@ class jkbms_pi : public opencpn_plugin_118 {
   void SetColorScheme(PI_ColorScheme cs) override {
     m_dim = cs == PI_GLOBAL_COLOR_SCHEME_DUSK ? 0.55 : cs == PI_GLOBAL_COLOR_SCHEME_NIGHT ? 0.3 : 1.0;
     m_dirty = true;
+    UpdateToolIcon();
     Redraw();
   }
 
@@ -434,6 +436,7 @@ class jkbms_pi : public opencpn_plugin_118 {
       m_dirty = true;
       Redraw();
     }
+    if (fresh) UpdateToolIcon();
   }
 
  private:
@@ -447,7 +450,9 @@ class jkbms_pi : public opencpn_plugin_118 {
 
   // runtime
   int m_tool = -1;
-  wxBitmap m_icon;
+  wxBitmap m_icon;          // toolbar button, follows the battery
+  wxBitmap m_plugin_icon;   // fixed picture for the plugin manager
+  std::string m_icon_key;   // what m_icon currently shows
   double m_dim = 1.0;
   std::thread m_worker;
   std::mutex m_mx;
@@ -757,21 +762,73 @@ class jkbms_pi : public opencpn_plugin_118 {
     m_tex_dirty = false;
   }
 
-  static wxBitmap MakeIcon(int px, bool off = false) {
+  // Redraws the toolbar button only when what it shows changes: state, SOC in
+  // 10 % steps, or the colour scheme. Avoids flicker in the toolbar.
+  void UpdateToolIcon() {
+    if (m_tool < 0) return;
+    Snapshot snap;
+    {
+      std::lock_guard<std::mutex> lk(m_mx);
+      snap = m_snap;
+    }
+    BState st = StateOf(snap, m_low_soc);
+    int soc = st == BState::Offline ? -1 : (int)std::lround(snap.status["summary"]["soc"].num());
+    int step = soc < 0 ? -1 : std::min(100, (soc + 5) / 10 * 10);
+    std::string key = std::to_string((int)st) + "/" + std::to_string(step) + "/" + std::to_string(m_dim);
+    if (key == m_icon_key) return;
+    m_icon_key = key;
+    m_icon = MakeIcon(32, st, step, m_dim);
+    SetToolbarToolBitmaps(m_tool, &m_icon, &m_icon);
+  }
+
+  // Vertical battery with the fill level and colour of the state. The outline is
+  // light with a dark halo so it reads on both light and dark toolbars.
+  static wxBitmap MakeIcon(int px, BState st, int soc, double dim) {
+    auto D = [dim](const wxColour& c) {
+      return wxColour(c.Red() * dim, c.Green() * dim, c.Blue() * dim, c.Alpha());
+    };
     wxImage img(px, px);
     img.InitAlpha();
     memset(img.GetAlpha(), 0, (size_t)px * px);
     {
       std::unique_ptr<wxGraphicsContext> g(wxGraphicsContext::Create(img));
       double k = px / 32.0;
-      g->SetPen(wxPen(wxColour(60, 60, 60), 2 * k));
+      double bx = 9 * k, by = 6 * k, bw = 14 * k, bh = 24 * k;
+      // halo + outline + tip
       g->SetBrush(*wxTRANSPARENT_BRUSH);
-      g->DrawRoundedRectangle(9 * k, 6 * k, 14 * k, 23 * k, 2 * k);
+      g->SetPen(wxPen(wxColour(0, 0, 0, 150), 4 * k));
+      g->DrawRoundedRectangle(bx, by, bw, bh, 2.5 * k);
+      g->SetPen(wxPen(D(wxColour(225, 225, 225)), 2 * k));
+      g->DrawRoundedRectangle(bx, by, bw, bh, 2.5 * k);
       g->SetPen(*wxTRANSPARENT_PEN);
-      g->SetBrush(wxBrush(wxColour(60, 60, 60)));
-      g->DrawRectangle(13 * k, 3 * k, 6 * k, 3 * k);
-      g->SetBrush(wxBrush(off ? wxColour(150, 150, 150) : wxColour(60, 170, 90)));
-      g->DrawRectangle(12 * k, 14 * k, 8 * k, 12 * k);
+      g->SetBrush(wxBrush(wxColour(0, 0, 0, 150)));
+      g->DrawRectangle(12 * k, 1.5 * k, 8 * k, 5 * k);
+      g->SetBrush(wxBrush(D(wxColour(225, 225, 225))));
+      g->DrawRectangle(13 * k, 2.5 * k, 6 * k, 3.5 * k);
+      // fill
+      double inner = bh - 5 * k;
+      if (soc >= 0) {
+        double fh = std::max(2 * k, inner * std::max(0, std::min(100, soc)) / 100.0);
+        g->SetBrush(wxBrush(D(StateColour(st))));
+        g->DrawRectangle(bx + 2.5 * k, by + bh - 2.5 * k - fh, bw - 5 * k, fh);
+      } else {  // no data: grey question mark-like dash
+        g->SetBrush(wxBrush(D(StateColour(BState::Offline))));
+        g->DrawRectangle(bx + 4 * k, by + bh / 2 - 1.5 * k, bw - 8 * k, 3 * k);
+      }
+      if (st == BState::Charging) {  // bolt over the fill
+        wxGraphicsPath p = g->CreatePath();
+        double cx = bx + bw / 2, cy = by + bh / 2;
+        p.MoveToPoint(cx + 2 * k, cy - 8 * k);
+        p.AddLineToPoint(cx - 4.5 * k, cy + 1.5 * k);
+        p.AddLineToPoint(cx - 0.5 * k, cy + 1.5 * k);
+        p.AddLineToPoint(cx - 2 * k, cy + 8 * k);
+        p.AddLineToPoint(cx + 4.5 * k, cy - 1.5 * k);
+        p.AddLineToPoint(cx + 0.5 * k, cy - 1.5 * k);
+        p.CloseSubpath();
+        g->SetPen(wxPen(wxColour(0, 0, 0, 160), 1.2 * k));
+        g->SetBrush(wxBrush(D(*wxWHITE)));
+        g->DrawPath(p);
+      }
     }
     return wxBitmap(img);
   }

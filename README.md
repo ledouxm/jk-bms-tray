@@ -21,7 +21,9 @@ Un encart dans un coin de la carte :
   des cellules et leur écart, les températures, l'équilibrage, l'état des MOS,
   cycles et SOH, l'alarme BMS, l'âge de la lecture, et une barre par cellule.
   Un deuxième clic le replie. Cliquer sur l'encart ne déplace pas la carte.
-- **Bouton dans la barre d'outils** : affiche ou masque l'encart.
+- **Bouton dans la barre d'outils** : affiche ou masque l'encart. L'icône suit
+  la batterie : niveau de remplissage par pas de 10 %, même couleur que l'encart,
+  éclair en charge. Elle reste donc utile même quand l'encart est masqué.
 - **Mode crépuscule / nuit** : l'encart s'assombrit avec le reste d'OpenCPN.
 - **Préférences** (Options → Extensions → JK BMS → Préférences) : adresse du
   monitor (par défaut `http://localhost:8000`, ou un autre appareil du réseau),
